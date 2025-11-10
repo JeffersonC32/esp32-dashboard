@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>Painel MQTT ESP32 - Lâmpada e Ventilador</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f5f5f5;
+      text-align: center;
+      padding: 20px;
+    }
+    h2 { color: #333; }
+    .device {
+      background: white;
+      padding: 20px;
+      margin: 15px auto;
+      width: 300px;
+      border-radius: 15px;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+    button {
+      padding: 12px 20px;
+      margin: 8px;
+      border: none;
+      border-radius: 6px;
+      color: white;
+      cursor: pointer;
+      font-size: 16px;
+    }
+    .on { background: #4CAF50; }
+    .off { background: #f44336; }
+    .status {
+      margin-top: 10px;
+      font-weight: bold;
+      color: #333;
+    }
+    .connected { color: green; }
+    .disconnected { color: red; }
+  </style>
+</head>
+<body>
+  <h2>🌐 Painel Nuvem - ESP32 MQTT</h2>
+  <p>Status MQTT: <span id="connStatus" class="disconnected">Desconectado</span></p>
+
+  <div class="device">
+    <h3>💡 Lâmpada</h3>
+    <button class="on" onclick="sendCommand('lampada','on')">Ligar</button>
+    <button class="off" onclick="sendCommand('lampada','off')">Desligar</button>
+    <div id="lampState" class="status">Estado: ?</div>
+  </div>
+
+  <div class="device">
+    <h3>🌀 Ventilador</h3>
+    <button class="on" onclick="sendCommand('ventilador','on')">Ligar</button>
+    <button class="off" onclick="sendCommand('ventilador','off')">Desligar</button>
+    <div id="fanState" class="status">Estado: ?</div>
+  </div>
+
+<script>
+  // ==== CONFIGURAÇÃO MQTT ====
+  const broker = "wss://broker.hivemq.com:8884/mqtt"; // MQTT via WebSocket
+  const clientId = "webClient_" + Math.floor(Math.random() * 10000);
+  const topicLampSet   = "esp32/lampada/set";
+  const topicLampState = "esp32/lampada/state";
+  const topicFanSet    = "esp32/ventilador/set";
+  const topicFanState  = "esp32/ventilador/state";
+
+  const options = {
+    clientId,
+    reconnectPeriod: 3000,
+    connectTimeout: 4000
+  };
+
+  const client = mqtt.connect(broker, options);
+
+  // ==== EVENTOS MQTT ====
+  client.on("connect", () => {
+    document.getElementById("connStatus").innerText = "Conectado";
+    document.getElementById("connStatus").className = "connected";
+    console.log("✅ Conectado ao broker HiveMQ");
+    client.subscribe([topicLampState, topicFanState]);
+  });
+
+  client.on("message", (topic, message) => {
+    const msg = message.toString();
+    console.log(`📩 ${topic}: ${msg}`);
+    if (topic === topicLampState)
+      document.getElementById("lampState").innerText = "Estado: " + msg.toUpperCase();
+    else if (topic === topicFanState)
+      document.getElementById("fanState").innerText = "Estado: " + msg.toUpperCase();
+  });
+
+  client.on("error", err => console.error("Erro MQTT:", err));
+  client.on("reconnect", () => {
+    document.getElementById("connStatus").innerText = "Reconectando...";
+    document.getElementById("connStatus").className = "disconnected";
+  });
+  client.on("offline", () => {
+    document.getElementById("connStatus").innerText = "Desconectado";
+    document.getElementById("connStatus").className = "disconnected";
+  });
+
+  // ==== ENVIAR COMANDOS ====
+  function sendCommand(device, action) {
+    const topic = (device === "lampada") ? topicLampSet : topicFanSet;
+    client.publish(topic, action);
+    console.log(`📤 Enviado: ${topic} = ${action}`);
+  }
+</script>
+</body>
+</html>
